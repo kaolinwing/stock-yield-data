@@ -1,0 +1,48 @@
+# 試連:確認 Linux 執行機能否取得四張官方公開全表。只能手動執行;不使用金鑰、不寫檔、不提交。
+name: linux-probe
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Probe
+        run: |
+          PATH="$(ls -d "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin | tail -1):$PATH"
+          node --input-type=module <<'JS'
+          console.log('node', process.version)
+          const twse = 'https://openapi.twse.com.tw/v1/exchangeReport/'
+          const tpex = 'https://www.tpex.org.tw/openapi/v1/'
+          // [網址, 最少筆數]:收盤全表少於 500 筆視為異常;除權息預告表可能為空
+          const tables = [
+            [twse + 'STOCK_DAY_ALL', 500],
+            [tpex + 'tpex_mainboard_quotes', 500],
+            [twse + 'TWT48U_ALL', 0],
+            [tpex + 'tpex_exright_prepost', 0],
+          ]
+          let failed = 0
+          for (const [url, minimum] of tables) {
+            const start = Date.now()
+            try {
+              const response = await fetch(url, {
+                headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(60_000),
+              })
+              const text = await response.text()
+              if (response.status !== 200) throw new Error(`HTTP ${response.status}`)
+              const rows = JSON.parse(text)
+              if (!Array.isArray(rows) || rows.length < minimum) throw new Error(`筆數不足 ${rows.length}`)
+              const dates = minimum ? [...new Set(rows.map(row => row.Date))] : []
+              if (dates.length > 1) throw new Error(`日期不一致 ${dates}`)
+              console.log('成功', url, `${rows.length} 筆`, ...dates, `${Date.now() - start} ms`)
+            } catch (error) {
+              failed += 1
+              console.log('失敗', url, error.cause?.code ?? error.message, `${Date.now() - start} ms`)
+            }
+          }
+          process.exit(failed ? 1 : 0)
+          JS
