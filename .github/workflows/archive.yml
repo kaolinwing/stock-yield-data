@@ -6,6 +6,12 @@ on:
   schedule:
     - cron: "10 2,6,10,14,18,22 * * *"   # 02:10 / 06:10 / 10:10 / 14:10 / 18:10 / 22:10 Asia/Taipei
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 執行機(macos-15 排不到時改選 Intel)
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
 
 permissions:
   contents: write   # 提交資料
@@ -17,10 +23,14 @@ concurrency:
 
 jobs:
   archive:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}   # 排程沒有輸入值,一律 macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test on Intel
+        if: ${{ inputs.runner == 'macos-15-intel' }}
+        run: swift test
 
       - name: Build
         run: swift build -c release --product archiver
