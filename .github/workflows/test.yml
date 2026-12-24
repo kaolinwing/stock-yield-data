@@ -6,6 +6,7 @@ on:
     paths:
       - "Sources/**"
       - "Tests/**"
+      - "linux/**"
       - "Package.swift"
       - ".github/workflows/**"
   workflow_dispatch:
@@ -21,3 +22,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test
         run: swift test
+
+  test-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test
+        run: |
+          PATH="$(ls -d "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin | tail -1):$PATH"
+          node --version | grep '^v24\.'
+          node --test linux/
