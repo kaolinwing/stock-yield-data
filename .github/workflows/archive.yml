@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: 執行機(macos-15 排不到時改選 Intel)
+        description: 執行機(macos-15 沒封存成功會自動改用 Intel;選 Intel 則直接用)
         type: choice
         options: [macos-15, macos-15-intel]
         default: macos-15
@@ -23,13 +23,19 @@ concurrency:
 
 jobs:
   archive:
-    runs-on: ${{ inputs.runner || 'macos-15' }}   # 排程沒有輸入值,一律 macos-15
+    if: ${{ inputs.runner != 'macos-15-intel' }}
+    runs-on: macos-15
     timeout-minutes: 30
-    steps:
+    continue-on-error: true   # 失敗時由下面的 archive-intel 接手,成敗以它為準
+    outputs:
+      done: ${{ steps.done.outputs.done }}
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main   # 取最新的 main,接手時才接得上前一台已提交的資料
 
       - name: Test on Intel
-        if: ${{ inputs.runner == 'macos-15-intel' }}
+        if: ${{ runner.arch == 'X64' }}
         run: swift test
 
       - name: Build
@@ -61,3 +67,15 @@ jobs:
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages/builds" > /dev/null
+
+      - name: Done
+        id: done
+        run: echo "done=true" >> "$GITHUB_OUTPUT"
+
+  # macos-15 沒封存成功(分配不到執行機、中途失敗)或手動指定 Intel 時才跑。
+  archive-intel:
+    needs: archive
+    if: ${{ always() && needs.archive.outputs.done != 'true' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps: *steps
