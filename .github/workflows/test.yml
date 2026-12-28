@@ -32,4 +32,4 @@ jobs:
         run: |
           PATH="$(ls -d "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin | tail -1):$PATH"
           node --version | grep '^v24\.'
-          node --test linux/
+          node --test linux/archive.test.mjs

@@ -95,7 +95,7 @@ jobs:
       - name: Test
         run: |
           node --version | grep '^v24\.'
-          node --test linux/
+          node --test linux/archive.test.mjs
 
       - name: Archive
         env:
